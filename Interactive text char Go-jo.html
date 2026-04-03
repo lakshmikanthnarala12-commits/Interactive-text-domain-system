@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Domain Interactive Text System</title>
+
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: #0f2027;
+    }
+
+    canvas {
+      display: block;
+    }
+
+    #characterGif {
+      position: absolute;
+      width: 120px;
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      z-index: 3;
+    }
+
+    #domainBg {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 500px;
+      transform: translate(-50%, -50%);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    #overload {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 300px;
+      transform: translate(-50%, -50%);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 4;
+    }
+  </style>
+</head>
+
+<body>
+
+<canvas id="canvas"></canvas>
+
+<img id="characterGif"
+src="https://media0.giphy.com/media/v1.Y2lkPTc5MGI3NjExdms4YWgzdmpiemIyaXhwd2p6ZmN5NWRxdzkxNWQzZHltMm9oNDRiNSZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9cw/MZ7yrimhG3DThJqHjl/giphy.gif"
+/>
+
+<img id="domainBg"
+src="https://media.giphy.com/media/v1.Y2lkPWVjZjA1ZTQ3OWcyNXJqazF2eDV3cXhta2d1Zmc1OXVqdmxjcGV6bXR4NnRrNGZ1eSZlcD12MV9zdGlja2Vyc19yZWxhdGVkJmN0PXM/oQht1Hk7HJ8USa5jrK/giphy.gif"
+/>
+
+<img id="overload"
+src="https://media.giphy.com/media/v1.Y2lkPWVjZjA1ZTQ3OWcyNXJqazF2eDV3cXhta2d1Zmc1OXVqdmxjcGV6bXR4NnRrNGZ1eSZlcD12MV9zdGlja2Vyc19yZWxhdGVkJmN0PXM/cByts7baForf4uj0eU/giphy.gif"
+/>
+
+<script>
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+const gif = document.getElementById("characterGif");
+const domainBg = document.getElementById("domainBg");
+const overload = document.getElementById("overload");
+
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener("resize", resize);
+
+// Text to be displayed
+const leftText = `Text in this system is represented as individual particles. 
+Each character behaves independently with its own position, velocity and motion. 
+This enables dynamic interaction instead of static rendering. 
+The system uses force-based calculations to simulate natural movement.
+Although the text is fully readable when static, it becomes more dynamic and less legible as the character moves closer. 
+This creates a unique visual effect where the text appears to react to the character's presence, enhancing immersion and engagement.
+The text is split into two columns on either side of the canvas, creating a balanced layout that emphasizes the central character and its influence on the surrounding text. 
+The left column contains descriptive information about the system, while the right column provides a narrative context for the character's interaction with the text. 
+The spacing and layout are designed to ensure readability while allowing for dynamic movement and interaction with the character.
+Also, the text is centered vertically within each column, creating a visually appealing and balanced composition that draws the viewer's attention to the central character and its influence on the surrounding text.
+The system is designed to be responsive, adjusting the layout and spacing of the text based on the size of the canvas.`;
+
+const rightText = `A moving entity generates a dynamic force field that influences characters. 
+The strength of interaction depends on distance creating smooth transitions. 
+During domain activation interaction intensity increases and readability decreases.
+The character moves towards randomly generated targets on the canvas, creating a dynamic and engaging experience.
+When the domain is active, the character's influence on the text intensifies, causing the characters to disperse more dramatically and creating a visually striking effect that emphasizes the character's presence and movement.
+The system includes a visual representation of the domain's influence, with a background effect that intensifies as the character approaches.
+The character's movement is designed to be smooth and natural, with velocity and acceleration calculations that create a realistic motion pattern as it navigates towards targets and interacts with the text.
+The system also includes an overload effect that activates when the domain intensity exceeds a certain threshold, adding an additional layer of visual feedback to indicate the character's influence on the text and enhance the overall immersive experience.
+This isn't a perfect system but it demonstrates the concept of dynamic text interaction in a visually engaging way.`;
+
+let letters = [];
+ctx.font = "12px 'Segoe UI', sans-serif";
+
+// Create a center column
+function createColumn(text, startX, columnWidth) {
+  let words = text.split(" ");
+  let lines = [];
+  let line = "";
+
+  words.forEach(word => {
+    let testLine = line + word + " ";
+    if (ctx.measureText(testLine).width > columnWidth) {
+      lines.push(line);
+      line = word + " ";
+    } else {
+      line = testLine;
+    }
+  });
+  lines.push(line);
+
+  let totalHeight = lines.length * 26;
+  let startY = (canvas.height / 2) - totalHeight / 2;
+
+  lines.forEach((line, i) => {
+    let x = startX;
+    let y = startY + i * 26;
+
+    line.split("").forEach(char => {
+      let width = ctx.measureText(char).width;
+
+      letters.push({
+        char,
+        baseX: x,
+        baseY: y,
+        x,
+        y,
+        vx: 0,
+        vy: 0
+      });
+
+      x += width;
+    });
+  });
+}
+
+// Creating columns with better spacing and centered vertically
+createColumn(leftText, 100, 350);
+createColumn(rightText, canvas.width - 450, 350);
+
+// Character movement
+let pos = { x: 200, y: canvas.height / 2 };
+let vel = { x: 0, y: 0 };
+let target = { x: canvas.width - 200, y: canvas.height / 2 };
+
+function newTarget() {
+  let zones = [150, canvas.width/2, canvas.width-150];
+  target.x = zones[Math.floor(Math.random()*3)];
+  target.y = canvas.height/2 + (Math.random()-0.5)*200;
+}
+
+// Domain part(intensity calculation)
+let domainIntensity = 0;
+
+function updateDomain() {
+  let dist = Math.abs(pos.x - canvas.width/2);
+  let max = canvas.width/2;
+  let targetIntensity = 1 - Math.min(dist/max,1);
+  domainIntensity += (targetIntensity - domainIntensity) * 0.05;
+}
+
+// Animation
+function animate() {
+
+  ctx.fillStyle = "rgb(15,32,39)";
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  let dx = target.x - pos.x;
+  let dy = target.y - pos.y;
+
+  vel.x += dx * 0.002;
+  vel.y += dy * 0.002;
+
+  vel.x *= 0.92;
+  vel.y *= 0.92;
+
+  pos.x += vel.x;
+  pos.y += vel.y;
+
+  if (Math.hypot(dx,dy) < 20) {
+    setTimeout(newTarget, 500);
+  }
+
+  updateDomain();
+
+  gif.style.left = pos.x + "px";
+  gif.style.top = pos.y + "px";
+
+  domainBg.style.opacity = domainIntensity * 0.4;
+  domainBg.style.transform =
+    `translate(-50%,-50%) scale(${1 + domainIntensity*0.5})`;
+
+  let overloadIntensity = Math.max(0, (domainIntensity - 0.7)/0.3);
+  overload.style.opacity = overloadIntensity * 0.5;
+
+  letters.forEach(letter => {
+
+    let dx = letter.x - pos.x;
+    let dy = letter.y - pos.y;
+
+    let dist = Math.sqrt(dx*dx + dy*dy);
+    let radius = 80 + domainIntensity*120;
+
+    if (dist < radius) {
+      let angle = Math.atan2(dy,dx);
+      let strength = (radius-dist)/radius;
+
+      letter.vx += Math.cos(angle)*strength*(0.2 + domainIntensity*0.5);
+      letter.vy += Math.sin(angle)*strength*(0.2 + domainIntensity*0.5);
+    }
+
+    letter.vx += (letter.baseX - letter.x)*0.02;
+    letter.vy += (letter.baseY - letter.y)*0.02;
+
+    letter.vx *= 0.9;
+    letter.vy *= 0.9;
+
+    letter.x += letter.vx;
+    letter.y += letter.vy;
+
+    let jitter = (Math.random()-0.5)*domainIntensity*2;
+    let wave = Math.sin(dist*0.05)*(0.5 + domainIntensity);
+
+    ctx.save();
+    ctx.translate(letter.x + jitter, letter.y + wave + jitter);
+    ctx.fillStyle = "white";
+    ctx.fillText(letter.char, 0, 0);
+    ctx.restore();
+  });
+
+  // Edge fade effect
+  let gradient = ctx.createLinearGradient(0,0,canvas.width,0);
+  gradient.addColorStop(0, "#0f2027");
+  gradient.addColorStop(0.1, "transparent");
+  gradient.addColorStop(0.9, "transparent");
+  gradient.addColorStop(1, "#0f2027");
+
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  requestAnimationFrame(animate);
+}
+
+newTarget();
+animate();
+</script>
+
+</body>
+</html>
